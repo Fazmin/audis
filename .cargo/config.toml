@@ -1,0 +1,3 @@
+[alias]
+# `cargo release` raises the version, runs the tests and packages the app. See xtask/src/main.rs.
+release = "run --quiet --package xtask -- release"
