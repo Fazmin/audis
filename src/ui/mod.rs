@@ -122,6 +122,14 @@ impl AudisApp {
             let cjk = cjk_language(&store.cfg.lang) || store.hist.iter().any(|h| h.out.chars().any(theme::is_cjk));
             (store.cfg.clone(), cjk)
         };
+        #[cfg(target_os = "macos")]
+        {
+            let (show, eng) = (show.clone(), eng.clone());
+            platform::on_reopen(move || {
+                show.store(true, Ordering::SeqCst);
+                eng.repaint();
+            });
+        }
         let light = cfg.light();
         theme::install_fonts(&cc.egui_ctx, cjk);
         theme::set_light(&cc.egui_ctx, light);

@@ -135,6 +135,44 @@ pub fn style_titlebar(title: &str, light: bool, bg: egui::Color32) {
     }
 }
 
+/// macOS: run `f` when the person clicks the Dock icon or opens the app again while it is running.
+/// winit does not pass this on, so its application delegate gets the missing method here.
+/// Call on the main thread, once the event loop has started.
+#[cfg(target_os = "macos")]
+pub fn on_reopen(f: impl Fn() + Send + Sync + 'static) {
+    use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
+    use objc2::{class, ffi, msg_send, sel};
+    use std::sync::OnceLock;
+
+    static REOPEN: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+    extern "C-unwind" fn reopen(_this: *mut AnyObject, _cmd: Sel, _app: *mut AnyObject, _visible: Bool) -> Bool {
+        if let Some(f) = REOPEN.get() {
+            f();
+        }
+        Bool::NO // handled; AppKit has nothing left to do
+    }
+
+    if REOPEN.set(Box::new(f)).is_err() {
+        return;
+    }
+    // BOOL is encoded differently on Apple silicon and Intel.
+    let types = if cfg!(target_arch = "aarch64") { c"B@:@B" } else { c"c@:@c" };
+    // SAFETY: the function matches the signature AppKit documents for this selector.
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let delegate: *mut AnyObject = msg_send![app, delegate];
+        if delegate.is_null() {
+            return;
+        }
+        let cls: *const AnyClass = (*delegate).class();
+        let imp: Imp = std::mem::transmute(reopen as extern "C-unwind" fn(_, _, _, _) -> _);
+        ffi::class_addMethod(cls.cast_mut(), sel!(applicationShouldHandleReopen:hasVisibleWindows:), imp, types.as_ptr());
+        // AppKit notes which methods a delegate has when it is set, so set it again.
+        let _: () = msg_send![app, setDelegate: std::ptr::null_mut::<AnyObject>()];
+        let _: () = msg_send![app, setDelegate: delegate];
+    }
+}
+
 pub fn open_path(path: &std::path::Path) -> Result<(), String> {
     #[cfg(windows)]
     let prog = "explorer";
