@@ -37,6 +37,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>NSMicrophoneUsageDescription</key><string>Audis records your voice while you hold the talk key and turns it into text.</string>
 </dict></plist>
 PLIST
-# Ad-hoc signature: enough to run on this Mac, not for handing the app to other people.
-codesign --force --sign - "$app"
+# macOS ties the Accessibility permission to the signature. With a certificate the permission
+# survives updates; an ad-hoc signature is different for every build, so it has to be given again.
+# Name the certificate in AUDIS_SIGN_IDENTITY or in a .sign-identity file (not committed).
+identity=${AUDIS_SIGN_IDENTITY:-$(cat .sign-identity 2>/dev/null || true)}
+if [ -n "$identity" ]; then
+  codesign --force --options runtime --timestamp --entitlements scripts/audis.entitlements --sign "$identity" "$app"
+else
+  echo "No certificate set: macOS will ask for Accessibility again after this build."
+  codesign --force --sign - "$app"
+fi
 echo "Built $app"

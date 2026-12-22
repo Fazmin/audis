@@ -427,7 +427,7 @@ impl AudisApp {
 
     fn banner(&mut self, ui: &mut Ui, sh: &Shared) {
         let (msg, action) = if sh.hook == HookStatus::NeedsPermission {
-            ("Allow Accessibility access so Audis can hear your talk key and paste into other apps.", "Allow access")
+            ("Allow Accessibility access so Audis can hear your talk key and paste into other apps. Already on? Remove Audis from that list, then allow it again.", "Allow access")
         } else if !engine_ok(&sh.store.cfg) && self.view != View::Settings {
             if sh.store.cfg.engine == "groq" {
                 ("Add your free Groq key to turn on fast cloud transcription, or switch to Local Whisper in Settings.", "Open Settings")
