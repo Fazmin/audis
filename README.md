@@ -3,156 +3,94 @@
   <img src="docs/logo-light.png" alt="Audis" width="420">
 </picture>
 
-# Audis: free voice dictation for Windows
+# Audis: free voice dictation
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **Hold a key. Speak. Let go.** Clean text lands wherever your cursor is.
 Use it for essays, code, and talking to your AI. You speak about 3x faster than you type.
 
-## [⬇ Download for Windows](../../releases/latest)
-
-Click the link, then download **Voxa-Windows.zip** under *Assets*.
-It runs on Windows 10 and 11 and is free to use.
-
-> **About this download:** it is still the old Electron version, which has the old name, Voxa: the program is `Voxa.exe` and the wake phrase is "Hey Voxa". The new version, described below, is called Audis throughout. Until it is released you can [build it yourself](#build-it-yourself). See [Project status](#project-status).
-
 ## How it works
 
-1. **Hold your talk key and speak.** A small pill with live sound waves shows while you talk.
-2. **Let go.** Whisper turns your audio into text, either on Groq's servers or on your own PC.
-3. **Audis cleans the text up.** It removes filler words, fixes punctuation and applies your dictionary, snippets and style.
-4. **The text pastes at your cursor** in whatever app you are using. Audis puts it on the clipboard and presses Ctrl+V (Cmd+V on a Mac) for you.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.png">
+  <img src="docs/how-it-works-light.png" alt="How Audis works. Hold your talk key, Ctrl + Alt by default. Speak while a small pill shows. Let go, and Whisper turns your speech into text on Groq or on your computer: 'Um, so, let's meet Friday, actually Thursday.' Audis removes the fillers and slips and applies your style. 'Let's meet Thursday.' pastes at your cursor in any app. Start with 'Hey Audis' and Audis rewrites the text you selected instead.">
+</picture>
+
+Audis pastes by putting the text on the clipboard and pressing Ctrl+V (Cmd+V on a Mac) for you.
 
 ## Features
 
-| Feature | What it does |
-| --- | --- |
-| **Hold to talk** | Hold your key, speak, let go. Text pastes at your cursor in any app. |
-| **Hands-free** | Double-tap the key to lock recording on. Tap once more to stop. |
-| **Auto clean-up** | Removes "um"s and false starts, adds punctuation and capital letters. "um so like send it tomorrow" becomes "Send it tomorrow." |
-| **Backtrack** | Change your mind mid-sentence. "Coffee at 2, actually 3" becomes "Coffee at 3." |
-| **Smart lists** | Say numbers or "first, second". "one eggs two milk three bread" becomes a 3-line list. |
-| **Voice commands** | Say "new line" or "new paragraph". End with "press enter" to hit Enter after pasting. |
-| **Command Mode** | Select text, hold your key and say "Hey Audis" plus an instruction, like "Hey Audis, make this more formal". The selection is rewritten. |
-| **Styles** | Clean, Email, Chat, AI prompt (for Claude Code, Cursor or ChatGPT), Notes, your own Custom style, or Raw (no AI). |
-| **Dictionary** | Teach it names, brands and jargon. "n eight n" becomes "n8n". |
-| **Snippets** | Say a short phrase like "my booking link" and the full text pastes. |
-| **Languages** | English, Spanish, French, German, Portuguese, Korean, Japanese, Chinese, or auto-detect. |
-| **Light and dark mode** | Switch with the sun/moon button in the sidebar, or in Settings. |
-| **Recording pill** | A small sound-wave pill shows while you talk. Put it in any corner or at the bottom center, in Settings. |
-| **Mic picker** | Choose which microphone it listens to. |
-| **History** | Your last 500 dictations are saved, with your words-per-minute. |
-| **Usage bar** | Shows how much of Groq's free hourly and daily audio limit you have used, and when it frees up. |
+- **Hold to talk**, or double-tap the key to go **hands-free** and tap once more to stop.
+- **Clean-up:** removes "um"s and false starts and fixes punctuation. It keeps only your correction ("2, actually 3" becomes "3") and turns "one… two…" into a numbered list.
+- **Voice commands:** "new line", "new paragraph", and "press enter" at the end to hit Enter after pasting.
+- **Command Mode:** select text, hold your key and say "Hey Audis, make this more formal".
+- **Styles:** Clean, Email, Chat, AI prompt, Notes, your own Custom style, or Raw (no AI).
+- **Dictionary and snippets:** "n eight n" becomes "n8n", and "my booking link" pastes your whole link.
+- **Also:** 8 languages or auto-detect, a mic picker, your last 500 dictations in History, a Groq usage bar, light and dark mode, and a recording pill you can move to any corner.
 
-## Setup (2 minutes)
+## Getting started
 
-1. **Unzip** the download (right-click it, then **Extract All**) and open the app.
-   If Windows shows a blue warning, click **More info**, then **Run anyway**. It shows because the app isn't code-signed.
-2. **Paste a free Groq key** into Settings. Get one at [console.groq.com/keys](https://console.groq.com/keys). No account with Audis is needed.
-3. **Pick your talk key.** The default is Left Ctrl + Left Alt. To change it, click the Talk key box and press the key you want. That key stops typing while it's bound, so choose one you never use.
-4. **Hold the key, speak, release.** Your text pastes at the blinking cursor in any app.
+Audis isn't released yet, so build it yourself. You need [Rust](https://rustup.rs) 1.85 or newer.
 
-On a Mac, also allow Audis under **System Settings → Privacy & Security → Accessibility**, so it can hear your talk key and paste, and say yes when it asks for the microphone.
+```
+scripts/bundle-macos.sh   # macOS: creates dist/Audis.app (move it to Applications)
+cargo build --release     # Windows and Linux: creates target/release/audis (untested, see Status)
+```
 
-Closing the window keeps Audis running in the system tray. Right-click the tray icon and choose **Quit** to close it.
+1. **Open Audis** and paste a free Groq key into Settings. Get one at [console.groq.com/keys](https://console.groq.com/keys).
+2. **Pick your talk key.** The default is Left Ctrl + Left Alt. A bound key stops typing in other apps, so pick one you never use.
+3. **On a Mac,** turn Audis on under **System Settings → Privacy & Security → Accessibility**, and allow the microphone when it asks.
+4. **Hold the key, speak, let go.**
+
+Closing the window keeps Audis running in the tray (the menu bar on a Mac). Choose **Quit** from its icon to close it.
 
 ## Speech engines
 
-Pick one in **Settings → Speech engine**.
+Choose one under **Settings → Speech engine**.
 
-- **Cloud Whisper via Groq (default).** Fast. It needs a free Groq API key, which has hourly and daily limits; normal dictation rarely hits them. Transcription uses `whisper-large-v3-turbo`. AI clean-up and Command Mode use Groq's `gpt-oss` models with the same key.
-- **Local Whisper.** Private: transcription runs on your PC. Enter any command that prints a transcript. `{file}` is replaced by the recording (a 16 kHz WAV). The default command uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp); on Windows it is:
-
-  ```
-  whisper-cli -m "%USERPROFILE%\whisper\ggml-base.en.bin" -f "{file}" -nt -np
-  ```
-
-  With Local Whisper, AI clean-up and Command Mode are off. The rest of the clean-up (filler words, voice commands, dictionary, snippets) still runs.
+- **Groq (default):** fast cloud transcription with a free key. Groq also runs AI clean-up and Command Mode. The free key has hourly and daily limits that normal dictation rarely reaches.
+- **Local Whisper:** transcription runs on your computer with any command that prints a transcript, such as [whisper.cpp](https://github.com/ggml-org/whisper.cpp). AI clean-up and Command Mode are off; the rest of the clean-up still runs.
 
 ## Privacy
 
-- Audis has no account and no analytics.
-- With the Groq engine, your audio goes to Groq to be transcribed. The transcript goes to Groq for AI clean-up, and in Command Mode so does the text you selected. All of it is sent with your own key. Choose the **Raw** style to skip AI clean-up.
-- With Local Whisper, your audio and text stay on your PC.
-- Your settings, history, dictionary and snippets are kept in `audis-data.json`, in the `.audis` folder of your user folder (`%USERPROFILE%\.audis` on Windows, `~/.audis` on a Mac). That file also holds your Groq key, in plain text. The latest recording may be kept in the same folder as a `.wav` file. Delete the folder to remove all of it.
-- Coming from Voxa? The first start copies your data from the old `.voxa` folder and leaves the original where it is, so delete that folder too if you want everything gone.
+- No account and no analytics.
+- With Groq, your audio, the transcript and any text you select for Command Mode go to Groq under your own key. With Local Whisper, they stay on your computer.
+- Your settings, history, dictionary, snippets and Groq key (in plain text) are saved in `~/.audis`, or `%USERPROFILE%\.audis` on Windows. The latest recording may be kept there too. Delete the folder to remove everything.
+- On first start, Audis copies your data from Voxa, its older version, if you used it. The original `.voxa` folder stays where it is.
 
 ## Troubleshooting
 
-- **Nothing pastes into one app.** If that app runs as administrator, run Audis as administrator too. Windows blocks key presses from a normal app into an admin app.
-- **"Groq rate limit reached".** You have used the free hourly or daily audio limit. The usage bar on the Home screen shows when it frees up.
-- **Does it work on Mac or Linux?** The download is Windows only. The new version runs on macOS if you build it yourself. Linux code exists but is untested. See *Project status* below.
-- **The talk key does nothing on a Mac.** Check that Audis is switched on under Accessibility (see *Setup*). After rebuilding the app, switch it off and on again there.
+- **The talk key does nothing on a Mac:** check that Audis is on under Accessibility. After each rebuild, switch it off and on again there.
+- **Nothing pastes into one app on Windows:** if that app runs as administrator, run Audis as administrator too.
+- **"Groq rate limit reached":** you've used the free hourly or daily limit. The usage bar on the Home screen shows when it frees up.
 
-## Project status
+## Status
 
-Audis is now written in Rust, in [`src/`](src/). The window is drawn natively with [egui](https://github.com/emilk/egui), so there is no browser engine inside.
+Audis is written in Rust, with a native window drawn by [egui](https://github.com/emilk/egui).
 
-| Platform | State of the Rust version |
+| Platform | State |
 | --- | --- |
-| **macOS** | Runs. Talk key, hands-free, recording, pasting and data import have been tested. |
-| **Windows** | The code compiles in a type check, but it has not been built or run on Windows yet. |
+| **macOS** | Runs. Talk key, hands-free, recording, pasting, data import and Groq transcription and clean-up have been tested. |
+| **Windows** | Compiles in a type check, but hasn't been built or run yet. |
 | **Linux** | Written for X11 (needs `xdotool`, no tray icon). Not compiled or tested yet. |
 
-Transcription and AI clean-up through Groq have been tested on macOS with a real key. Command Mode has not been tested yet.
+Command Mode hasn't been tested on any platform yet.
 
-The app you download today is still the older Electron app, Voxa. Its source is no longer in this folder.
-
-## Build it yourself
-
-You need [Rust](https://rustup.rs).
+## Development
 
 ```
-cargo run              # run a debug build
-cargo test             # run the tests
-cargo build --release  # build target/release/audis (audis.exe on Windows)
+cargo run        # debug build (on a Mac, permissions go to your terminal app)
+cargo test       # run the tests
+cargo release    # next patch version; or `cargo release minor`, or an exact version like 0.3.0
 ```
 
-On a Mac, build an app you can put in Applications. This is the build to use day to day, because macOS gives microphone and Accessibility access per app:
-
-```
-scripts/bundle-macos.sh   # creates dist/Audis.app
-```
-
-### Make a release
-
-```
-cargo release          # 0.1.15 -> 0.1.16
-cargo release minor    # 0.1.15 -> 0.2.0
-cargo release 0.3.0    # an exact version
-```
-
-This runs the tests, raises the version in `Cargo.toml`, builds the app and puts a package such as `Audis-0.1.16-macos-aarch64.zip` in `dist/`. It packages for the system you run it on, and it does not commit, tag or upload anything. If a step fails, the version goes back to what it was.
+`cargo release` runs the tests, raises the version in `Cargo.toml` and puts a zip for the system you're on in `dist/`. It doesn't commit, tag or upload anything.
 
 ## License
 
-Audis is licensed under the [Apache License, Version 2.0](LICENSE).
+Copyright 2026 The Audis Authors. Licensed under the [Apache License 2.0](LICENSE).
 
-In short, you may use, copy, change and share Audis, including in commercial products. If you share it or a changed version, you must:
+You can use, change and share Audis, including commercially. If you share it, include the license, keep the copyright notices and mark the files you changed. The license includes a patent grant, comes with no warranty, and gives no rights to the Audis name or logo. Contributions are accepted under the same license.
 
-- include a copy of the license,
-- keep the existing copyright and license notices, and
-- mark the files you changed.
-
-The license also grants you a patent license from the contributors. It does not give you rights to the Audis name or logo, and the software comes with no warranty. This summary is not legal advice; the [LICENSE](LICENSE) file is the full, binding text.
-
-**Contributions:** unless you say otherwise, anything you submit to this project is licensed under the same Apache 2.0 terms (section 5 of the license).
-
-**Third-party material:** the fonts in [`assets/`](assets/) are licensed under the SIL Open Font License 1.1: Source Serif 4, © 2014 The Source Serif 4 Project Authors ([license](assets/SourceSerif4-OFL.txt)), and Hanken Grotesk, © 2021 The Hanken Grotesk Project Authors ([license](assets/HankenGrotesk-OFL.txt)). The Rust crates Audis depends on keep their own licenses.
-
-```
-Copyright 2026 The Audis Authors
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-```
+The fonts in [`assets/`](assets/), Source Serif 4 and Hanken Grotesk, are under the SIL Open Font License 1.1 ([Source Serif 4](assets/SourceSerif4-OFL.txt), [Hanken Grotesk](assets/HankenGrotesk-OFL.txt)). The Rust crates Audis uses keep their own licenses.
