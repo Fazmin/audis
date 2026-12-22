@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audis: dictation that writes what you meant</title>
+<meta name="description" content="Hold a key and speak. Audis removes the ums, keeps your corrections and pastes clean text at your cursor, in any app. Free and open source.">
+<meta property="og:title" content="Audis: dictation that writes what you meant">
+<meta property="og:description" content="Hold a key and speak. Clean text lands at your cursor, in any app.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/SourceSerif4.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+/* Before first paint: a saved choice wins, otherwise follow the system. */
+(function(){var t;try{t=localStorage.getItem('audis-theme')}catch(e){}
+document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+document.documentElement.classList.add('js')})();
+</script>
+<style>
+@font-face{font-family:Written;src:url(fonts/SourceSerif4.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:Spoken;src:url(fonts/HankenGrotesk.woff2) format("woff2");font-weight:100 900;font-display:swap}
+
+/* One rule runs through the page: speech is set in the sans, writing in the serif. */
+:root{--written:Written,Georgia,serif;--spoken:Spoken,system-ui,sans-serif;
+--bg:#fcfbfc;--panel:#f3f0f2;--ink:#1f1a1d;--mute:#6b6065;--faint:#8d8187;--line:#e2dce0;--pink:#cc1169;--key:#cc1169;--key-side:#8f0a49;color-scheme:light}
+:root[data-theme=dark]{--bg:#1f1f1f;--panel:#292929;--ink:#f5f5f5;--mute:#adadad;--faint:#8f8f8f;--line:#3d3d3d;--pink:#ff2e93;--key:#dc1a78;--key-side:#8f0f50;color-scheme:dark}
+
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--spoken)}
+a{color:inherit;text-decoration-color:var(--pink);text-decoration-thickness:.09em;text-underline-offset:.22em}
+a:hover{color:var(--pink)}
+:focus-visible{outline:2px solid var(--pink);outline-offset:4px;border-radius:4px}
+.page{max-width:1080px;margin:0 auto;padding:0 clamp(20px,4vw,40px)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+h2{font:460 clamp(1.8rem,3.6vw,2.6rem)/1.15 var(--written);letter-spacing:-.012em;max-width:22ch}
+.lead{color:var(--mute);max-width:58ch;margin-top:.7rem}
+
+/* header */
+.bar{display:flex;align-items:center;gap:clamp(16px,3vw,30px);padding:26px 0}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto;font:460 1.6rem/1 var(--written);text-decoration:none}
+.brand:hover{color:inherit}
+.brand svg{width:32px;height:32px}
+.bar a:not(.brand){text-decoration:none;font-size:1rem}
+#theme{appearance:none;border:0;background:none;color:inherit;font:inherit;width:40px;height:40px;margin:-8px;display:none;place-items:center;cursor:pointer;border-radius:10px}
+.js #theme{display:grid}
+#theme:hover{color:var(--pink)}
+#theme svg{width:21px;height:21px}
+[data-theme=dark] .moon,[data-theme=light] .sun{display:none}
+
+/* the headline is the demo */
+.hero{padding:clamp(36px,8vh,84px) 0 clamp(64px,11vh,120px)}
+.line{font:460 clamp(2.15rem,6.1vw,4.5rem)/1.12 var(--written);letter-spacing:-.022em;text-wrap:pretty}
+/* Room for the longest sentence, so nothing below moves; short ones sit next to the key. */
+.js h1{display:grid;align-items:end;min-height:calc(4.5 * clamp(2.15rem,6.1vw,4.5rem))}
+.line span{display:inline-block;white-space:pre}
+.line.said{font-family:var(--spoken);font-weight:400;letter-spacing:-.03em;color:var(--faint)}
+.line.said span{transition:color .12s}
+.line.said .heard{color:var(--ink)}
+.line.cut .drop{color:var(--pink);text-decoration:line-through;text-decoration-thickness:.06em}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px clamp(28px,5vw,60px);align-items:center;margin-top:clamp(28px,5vh,48px)}
+.act p{max-width:47ch;color:var(--mute);font-size:1.125rem}
+.act p+p{margin-top:.8rem;font-size:1rem}
+.act strong{font-weight:500;color:var(--ink)}
+
+#key{display:none;appearance:none;border:0;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+width:216px;height:112px;padding:15px 18px;border-radius:17px;background:var(--key);color:#fff;font:500 1.0625rem/1.2 var(--spoken);text-align:left;
+box-shadow:0 11px 0 var(--key-side);transition:transform .07s,box-shadow .07s;grid-template-rows:1fr auto;justify-items:start}
+.js #key{display:grid}
+#key.down{transform:translateY(8px);box-shadow:0 3px 0 var(--key-side)}
+#key:focus-visible{outline-offset:7px;border-radius:17px}
+#key svg{width:50px;height:46px;overflow:visible}
+#key rect{transform-box:fill-box;transform-origin:center}
+#key.down rect{animation:talk .62s ease-in-out infinite alternate}
+#key.down rect:nth-child(2){animation-duration:.44s}#key.down rect:nth-child(3){animation-duration:.53s}
+#key.down rect:nth-child(4){animation-duration:.38s}#key.down rect:nth-child(5){animation-duration:.7s}
+@keyframes talk{from{transform:scaleY(.45)}to{transform:scaleY(1.5)}}
+
+section{padding:clamp(56px,9vh,96px) 0;border-top:1px solid var(--line)}
+
+/* say / get */
+table{width:100%;border-collapse:collapse;margin-top:clamp(28px,5vh,48px)}
+th{font-weight:500;font-size:1rem;color:var(--mute);text-align:left;padding:0 0 12px}
+td,tbody th{padding:19px 28px 19px 0;border-top:1px solid var(--line);vertical-align:baseline}
+tbody th{color:var(--ink);width:21%}
+.say{color:var(--mute);width:38%}
+.get{font:400 1.2rem/1.5 var(--written);padding-right:0}
+
+/* styles */
+.styles{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px clamp(32px,6vw,80px);margin-top:clamp(28px,5vh,48px)}
+.said-as{color:var(--mute);font-size:1.125rem}
+fieldset{border:0;padding:0;margin-top:26px;display:flex;flex-wrap:wrap;gap:4px 22px}
+fieldset label{cursor:pointer;padding:6px 0;border-bottom:2px solid transparent}
+fieldset label:hover{color:var(--pink)}
+fieldset label:has(:checked){border-color:var(--pink);font-weight:500}
+fieldset label:has(:focus-visible){outline:2px solid var(--pink);outline-offset:4px;border-radius:4px}
+#styled{font:400 1.3rem/1.55 var(--written);white-space:pre-line;min-height:10.9em;background:var(--panel);border-radius:4px 22px 22px 22px;padding:26px 30px}
+.small{font-size:.95rem;color:var(--mute)}
+
+/* app */
+.shot{display:block;width:100%;height:auto;margin-top:clamp(28px,5vh,48px);border-radius:12px;outline:1px solid var(--line)}
+[data-theme=dark] .for-light,[data-theme=light] .for-dark{display:none}
+.more{columns:2;column-gap:clamp(32px,6vw,80px);margin-top:44px}
+.more div{break-inside:avoid;padding-bottom:22px}
+dt{font-weight:500}
+dd{color:var(--mute);margin:0}
+
+/* privacy */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px clamp(32px,6vw,80px);margin-top:clamp(28px,5vh,44px)}
+h3{font:460 1.45rem/1.3 var(--written)}
+.two p{color:var(--mute);margin-top:.5rem;max-width:46ch}
+
+/* setup */
+ol{padding:0;list-style:none;counter-reset:n;margin-top:clamp(28px,5vh,44px);max-width:760px}
+li{counter-increment:n;position:relative;padding:0 0 26px 52px}
+li::before{content:counter(n);position:absolute;left:0;top:-.22em;font:460 1.8rem/1.4 var(--written);color:var(--pink)}
+li b{font-weight:500;display:block}
+li span{color:var(--mute)}
+pre{background:var(--panel);border-radius:10px;padding:16px 20px;overflow-x:auto;font:.95rem/1.6 ui-monospace,Menlo,Consolas,monospace;margin-top:14px;max-width:760px}
+footer{border-top:1px solid var(--line);padding:30px 0 52px;color:var(--mute);display:flex;flex-wrap:wrap;gap:8px 28px}
+
+@media(max-width:760px){
+.act,.styles,.two{grid-template-columns:minmax(0,1fr)}
+.more{columns:1}
+.js h1{min-height:calc(5.75 * clamp(2.15rem,6.1vw,4.5rem))}
+.bar .hide{display:none}
+#key{width:100%}
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+tr{display:block;border-top:1px solid var(--line);padding:18px 0}
+td,tbody th{display:block;width:auto;border:0;padding:0}
+td.say{width:auto;margin:2px 0 8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#key.down rect{animation:none}#key{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="bar">
+    <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="23" fill="var(--pink)"/><path d="M19 63V78M34.500 45V68M50 24V57M65.5 45V68M81 63V78" stroke="#fff" stroke-width="10.5" stroke-linecap="round"/></svg>Audis</a>
+    <a class="hide" href="#features">Features</a>
+    <a href="#setup">Setup</a>
+    <a href="#setup" data-repo="">Source</a>
+    <button id="theme" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="moon" d="M20 14.5A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <h1><span class="sr">Hold a key and speak. It writes what you meant.</span><span class="line" id="line" aria-hidden="true" style="display:block">Hold a key and speak. It writes what you meant.</span></h1>
+      <div class="act">
+        <button id="key" type="button" aria-describedby="demo-note"><svg viewBox="0 0 100 92" fill="#fff" aria-hidden="true"><rect x="0" y="52" width="13" height="28" rx="6.5"/><rect x="21" y="29" width="13" height="38" rx="6.5"/><rect x="42" y="4" width="13" height="50" rx="6.5"/><rect x="63" y="29" width="13" height="38" rx="6.5"/><rect x="84" y="52" width="13" height="28" rx="6.5"/></svg><span id="keylabel">Hold to talk</span></button>
+        <div>
+          <p>Audis is dictation for your computer. It drops the ums, keeps your corrections, and pastes the finished text at your cursor, in any app.</p>
+          <p><strong><a href="#setup" data-repo="/releases/latest">Download for Mac</a></strong>, free and open source.</p>
+        </div>
+      </div>
+      <p id="demo-note" class="sr">Demo with prepared sentences. It does not use your microphone.</p>
+      <p id="live" class="sr" aria-live="polite"></p>
+    </div>
+
+    <section id="features">
+      <h2>Talk the way you talk</h2>
+      <p class="lead">You don’t have to dictate punctuation or start over when you slip.</p>
+      <table>
+        <thead><tr><th scope="col"><span class="sr">Feature</span></th><th scope="col">You say</th><th scope="col">You get</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Clean-up</th><td class="say">um so like send it tomorrow</td><td class="get">Send it tomorrow.</td></tr>
+          <tr><th scope="row">Corrections</th><td class="say">coffee at 2, actually 3</td><td class="get">Coffee at 3.</td></tr>
+          <tr><th scope="row">Lists</th><td class="say">one eggs two milk three bread</td><td class="get">1. Eggs<br>2. Milk<br>3. Bread</td></tr>
+          <tr><th scope="row">Line breaks</th><td class="say">sounds good new line thanks</td><td class="get">Sounds good<br>Thanks</td></tr>
+          <tr><th scope="row">Your vocabulary</th><td class="say">n eight n</td><td class="get">n8n</td></tr>
+          <tr><th scope="row">Snippets</th><td class="say">my booking link</td><td class="get">The full link or paragraph you saved under that phrase.</td></tr>
+          <tr><th scope="row">Commands</th><td class="say">Hey Audis, make this more formal</td><td class="get">The text you had selected, rewritten in place.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="styles">
+      <h2>One thought, written for where it’s going</h2>
+      <div class="styles">
+        <div>
+          <p class="said-as">hey so um the build broke again, I think it’s the cache, can you look at it before lunch</p>
+          <fieldset id="pick"><legend class="sr">Writing style</legend></fieldset>
+          <p class="small" style="margin-top:26px">Sample results. You can also write your own style.</p>
+        </div>
+        <p id="styled" aria-live="polite">The build broke again. I think it’s the cache. Can you look at it before lunch?</p>
+      </div>
+    </section>
+
+    <section id="app">
+      <h2>A small app that stays out of the way</h2>
+      <p class="lead">It waits in the menu bar until you hold the key. Open the window to change something or find what you said last week.</p>
+      <img class="shot for-light" src="app-light.png" width="2080" height="1504" loading="lazy" alt="The Audis window in light mode: a round talk button, writing styles, usage and recent dictations.">
+      <img class="shot for-dark" src="app-dark.png" width="2080" height="1504" loading="lazy" alt="The Audis window in dark mode: a round talk button, writing styles, usage and recent dictations.">
+      <dl class="more">
+        <div><dt>Hands-free</dt><dd>Double-tap the key to keep recording. Tap once to stop.</dd></div>
+        <div><dt>Any talk key</dt><dd>One key or a combination. Pick one you never type with.</dd></div>
+        <div><dt>Languages</dt><dd>English, Spanish, French, German, Portuguese, Korean, Japanese and Chinese, or let it detect.</dd></div>
+        <div><dt>Recording pill</dt><dd>A small sound wave shows while you talk, in any corner or at the bottom center.</dd></div>
+        <div><dt>History</dt><dd>Your last 500 dictations, searchable, with your words per minute.</dd></div>
+        <div><dt>Usage</dt><dd>How much of Groq’s free audio limit is left, and when more frees up.</dd></div>
+        <div><dt>Microphone</dt><dd>Choose which one Audis listens to.</dd></div>
+        <div><dt>Light and dark</dt><dd>Switch from the sidebar.</dd></div>
+      </dl>
+    </section>
+
+    <section id="privacy">
+      <h2>You choose where your voice goes</h2>
+      <p class="lead">Audis has no account and no analytics. Settings and history stay in a folder on your computer.</p>
+      <div class="two">
+        <div><h3>Groq, for speed</h3><p>Your recording goes to Groq to be transcribed, and the text goes there for clean-up, using your own free key. In a command, the text you selected goes too.</p></div>
+        <div><h3>Local Whisper, for privacy</h3><p>Transcription runs on your own computer through a tool such as whisper.cpp, and nothing is sent. Styles and commands need Groq, so they are off.</p></div>
+      </div>
+    </section>
+
+    <section id="setup">
+      <h2>Set up in a few minutes</h2>
+      <ol>
+        <li><b>Get the app</b><span>Download the zip from the <a href="#build" data-repo="/releases/latest">latest release</a>, unzip it and move Audis to Applications. It is for Macs with Apple silicon.</span></li>
+        <li><b>Open it</b><span>The app isn’t notarized by Apple, so macOS blocks it the first time. Go to System Settings, Privacy &amp; Security, and choose Open Anyway.</span></li>
+        <li><b>Allow Accessibility and the microphone</b><span>Accessibility lets Audis notice your talk key and paste for you.</span></li>
+        <li><b>Add a Groq key</b><span>Make a free one at <a href="https://console.groq.com/keys">console.groq.com</a> and paste it into Settings. Skip this if you use Local Whisper.</span></li>
+        <li><b>Hold Left Control and Left Option, and talk</b><span>Let go, and the text appears at your cursor.</span></li>
+      </ol>
+      <h3 id="build" style="margin-top:22px">Or build it</h3>
+      <p class="small">Audis is written in Rust. Windows and Linux support is in the code but hasn’t been tested yet.</p>
+      <pre><code>cargo run                   # try it
+scripts/bundle-macos.sh     # make Audis.app</code></pre>
+    </section>
+  </main>
+
+  <footer><span>Audis, Apache License 2.0</span><a href="#setup" data-repo="">Source code</a><a href="#setup" data-repo="/issues">Report a problem</a></footer>
+</div>
+
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+
+/* On GitHub Pages, work out the repository from the address (user.github.io/repo). */
+var host=location.hostname.match(/^([^.]+)\.github\.io$/);
+if(host){
+  var repo='https://github.com/'+host[1]+'/'+(location.pathname.split('/')[1]||host[1]+'.github.io');
+  document.querySelectorAll('[data-repo]').forEach(function(a){a.href=repo+a.dataset.repo});
+}
+
+/* Light and dark */
+var root=document.documentElement,tb=$('theme');
+function name(){tb.setAttribute('aria-label','Switch to '+(root.dataset.theme==='dark'?'light':'dark')+' mode')}
+tb.onclick=function(){
+  root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';name();
+  try{localStorage.setItem('audis-theme',root.dataset.theme)}catch(e){}
+};name();
+
+/* The headline. [brackets] are dropped; "a>b" is how a spoken word is written. */
+var lines=[
+  "[um so you just] hold>Hold a key[, uh, hold a key] and [like] speak>speak. [and] it>It [it types, no wait,] writes what you meant>meant.",
+  "[so] the>The meeting’s on [Tuesday, actually no,] Thursday at [at] three>three.",
+  "[um] can>Can you [like] tell Priya the deck is [is] done>done? [and uh] I’ll send it tonight>tonight."
+];
+var line=$('line'),key=$('key'),label=$('keylabel'),still=matchMedia('(prefers-reduced-motion: reduce)');
+var at=0,words=[],state='said',timer=0,run=0;
+function load(i){
+  line.textContent='';line.className='line said';words=[];
+  (lines[i].match(/\[[^\]]*\]|[^\s\[]+/g)||[]).forEach(function(part){
+    var drop=part[0]==='[';
+    (drop?part.slice(1,-1).trim().split(/\s+/):[part]).forEach(function(w){
+      var p=w.split('>');
+      /* a leading comma belongs to the word before it */
+      if(drop&&w===','){words[words.length-1].comma=true;words[words.length-1].el.textContent+=',';return}
+      var el=document.createElement('span');el.textContent=p[0];if(drop)el.className='drop';
+      if(words.length)line.append(' ');line.append(el);words.push({el:el,drop:drop,out:p[1]||p[0]});
+    });
+  });
+  state='said';
+}
+function hear(n){
+  if(state!=='talking')return;
+  if(n<words.length){words[n].el.classList.add('heard');timer=setTimeout(hear,still.matches?0:150,n+1)}
+  else label.textContent='Now let go';
+}
+function press(){
+  if(state==='busy'||state==='talking')return;
+  if(state==='written'){at=(at+1)%lines.length;load(at)}
+  state='talking';key.classList.add('down');label.textContent='Listening';hear(0);
+}
+function release(){
+  if(state!=='talking')return;
+  clearTimeout(timer);state='busy';key.classList.remove('down');label.textContent='Cleaning up';
+  words.forEach(function(w){w.el.classList.add('heard')});line.classList.add('cut');
+  setTimeout(write,still.matches?0:520);
+}
+function write(){
+  var kept=words.filter(function(w){return !w.drop});
+  var from=kept.map(function(w){return w.el.getBoundingClientRect()});
+  line.className='line';line.textContent='';
+  kept.forEach(function(w,i){if(i)line.append(' ');w.el.className='';w.el.textContent=w.out;line.append(w.el)});
+  if(!still.matches)kept.forEach(function(w,i){
+    var r=w.el.getBoundingClientRect();
+    w.el.animate([{transform:'translate('+(from[i].left-r.left)+'px,'+(from[i].top-r.top)+'px)'},{transform:'none'}],{duration:560,easing:'cubic-bezier(.2,.8,.2,1)'});
+  });
+  $('live').textContent=kept.map(function(w){return w.out}).join(' ');
+  state='written';label.textContent='Hold for another';
+}
+load(0);
+key.addEventListener('pointerdown',function(e){if(e.button)return;try{key.setPointerCapture(e.pointerId)}catch(x){}press()});
+['pointerup','pointercancel'].forEach(function(t){key.addEventListener(t,release)});
+key.addEventListener('contextmenu',function(e){e.preventDefault()});
+key.addEventListener('keydown',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)press()}});
+key.addEventListener('keyup',function(e){if(e.key===' '||e.key==='Enter')release()});
+key.addEventListener('blur',release);
+/* Screen readers send a click without a press. */
+key.addEventListener('click',function(e){if(e.detail===0&&state!=='talking'&&state!=='busy'){press();release()}});
+
+/* Styles */
+var styles={
+  Clean:'The build broke again. I think it’s the cache. Can you look at it before lunch?',
+  Email:'Hi,\n\nThe build broke again, and I think the cache is the cause. Could you take a look before lunch?\n\nThanks',
+  Chat:'build broke again, probably the cache. can you look before lunch?',
+  'AI prompt':'The build is failing again. The cache is the likely cause.\n\n1. Find out why the build fails.\n2. Check the cache first.\n3. Fix the cause.',
+  Notes:'- Build broke again\n- Likely cause: the cache\n- Needs a look before lunch',
+  Raw:'hey so um the build broke again, I think it’s the cache, can you look at it before lunch'
+};
+Object.keys(styles).forEach(function(s,i){
+  var l=document.createElement('label'),r=document.createElement('input');
+  r.type='radio';r.name='style';r.className='sr';r.checked=!i;
+  r.onchange=function(){$('styled').textContent=styles[s];$('styled').style.fontFamily=s==='Raw'?'var(--spoken)':''};
+  l.append(r,s);$('pick').append(l);
+});
+})();
+</script>
+</body>
+</html>

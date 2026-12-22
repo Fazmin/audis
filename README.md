@@ -42,7 +42,7 @@ It runs on Windows 10 and 11 and is free to use.
 | **Light and dark mode** | Switch with the sun/moon button in the sidebar, or in Settings. |
 | **Recording pill** | A small sound-wave pill shows while you talk. Put it in any corner or at the bottom center, in Settings. |
 | **Mic picker** | Choose which microphone it listens to. |
-| **History** | Every dictation is saved, with your words-per-minute. |
+| **History** | Your last 500 dictations are saved, with your words-per-minute. |
 | **Usage bar** | Shows how much of Groq's free hourly and daily audio limit you have used, and when it frees up. |
 
 ## Setup (2 minutes)

@@ -77,7 +77,13 @@ fn main() -> eframe::Result {
 }
 
 fn app_icon() -> IconData {
-    let img = image::load_from_memory(include_bytes!("../build/icon.png")).expect("bundled icon is valid").to_rgba8();
+    // On macOS this replaces the bundle's icon in the Dock, so it needs the same margin around it
+    // as other Mac icons. Windows and Linux icons fill their square.
+    #[cfg(target_os = "macos")]
+    let png: &[u8] = include_bytes!("../build/icon-macos.png");
+    #[cfg(not(target_os = "macos"))]
+    let png: &[u8] = include_bytes!("../build/icon.png");
+    let img = image::load_from_memory(png).expect("bundled icon is valid").to_rgba8();
     let (width, height) = img.dimensions();
     IconData { rgba: img.into_raw(), width, height }
 }
