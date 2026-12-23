@@ -1,6 +1,6 @@
 [package]
 name = "audis"
-version = "0.1.15"
+version = "0.1.16"
 edition = "2024"
 description = "Hold a key, speak, release. Clean text pastes at your cursor."
 license = "Apache-2.0"
