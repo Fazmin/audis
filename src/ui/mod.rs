@@ -258,7 +258,9 @@ impl AudisApp {
 
         let alpha = ctx.animate_bool_with_time(egui::Id::unique("overlay"), visible, 0.1);
         if visible {
-            ctx.request_repaint_after(Duration::from_millis(33));
+            // 60 fps while you talk, so the bars keep up with your voice.
+            let ms = if phase == Phase::Rec { 16 } else { 33 };
+            ctx.request_repaint_after(Duration::from_millis(ms));
         }
         if alpha <= 0.0 {
             return;
@@ -268,7 +270,13 @@ impl AudisApp {
         let a = |col: Color32| col.gamma_multiply(alpha);
         let label = (self.overlay_phase == Phase::Idle)
             .then(|| p.layout_no_wrap(self.overlay_flash.clone(), font(13.0, W::Medium), a(theme::DARK.ink)));
-        let w = label.as_ref().map_or(100.0, |g| (g.size().x + 45.0).min(area.width()));
+        // The pill is just the level bars, or a short message, with no logo.
+        const PILL_W: f32 = 82.0;
+        const BARS: usize = 11;
+        const STEP: f32 = 4.2;
+        const PAD: f32 = 14.0;
+        let bars_w = STEP * (BARS - 1) as f32;
+        let w = label.as_ref().map_or(PILL_W, |g| (g.size().x + 2.0 * PAD).min(area.width()));
         let x = if spot.ends_with("left") {
             area.left()
         } else if spot.ends_with("right") {
@@ -279,21 +287,25 @@ impl AudisApp {
         let pill = Rect::from_min_size(pos2(x, area.center().y - 14.0), vec2(w, 28.0));
         let c = pill.center();
         p.rect(pill, 14, a(theme::PILL), Stroke::new(1.0, a(theme::DARK.console_border)), egui::StrokeKind::Inside);
-        let tile = Rect::from_center_size(pos2(pill.left() + 16.0, c.y), egui::Vec2::splat(18.0));
-        logo(p, tile, a(theme::DARK.accent), a(Color32::WHITE));
         if let Some(g) = label {
-            p.galley(pos2(pill.left() + 32.0, c.y - g.size().y / 2.0), g, a(theme::DARK.ink));
+            p.galley(pos2(pill.left() + PAD, c.y - g.size().y / 2.0), g, a(theme::DARK.ink));
             return;
         }
-        let levels = self.levels.recent(9);
+        // The newest level drives the middle bar and older ones spread outward, so your voice
+        // ripples out from the centre and every bar reacts within about 150 ms.
+        let mid = BARS / 2;
+        let levels = self.levels.recent(mid + 1);
         let t = ui.input(|i| i.time) as f32;
-        for i in 0..9 {
+        let x0 = c.x - bars_w / 2.0;
+        for i in 0..BARS {
+            let age = i.abs_diff(mid);
             let (v, col) = if self.overlay_phase == Phase::Rec {
-                ((levels.len() + i).checked_sub(9).map_or(0.0, |j| loudness(levels[j])), theme::DARK.accent)
+                let v = levels.len().checked_sub(1 + age).map_or(0.0, |j| levels[j]);
+                (v * (1.0 - 0.05 * age as f32), theme::DARK.accent)
             } else {
                 (0.2 + 0.2 * (t * 7.0 - i as f32 * 0.6).sin(), theme::PILL_IDLE_BAR)
             };
-            capsule(p, pill.left() + 36.0 + i as f32 * 6.5, c.y, 1.6 + v * 8.0, 3.2, a(col));
+            capsule(p, x0 + i as f32 * STEP, c.y, 0.8 + v * 7.0, 1.6, a(col));
         }
     }
 

@@ -18,29 +18,85 @@ pub struct Recording {
     pub secs: f64,
 }
 
-/// Recent input peaks (0..1), oldest first, about 50 per second while recording.
+// Level meter tuning, in dB below full scale, for the peak of each 20 ms of input.
+/// Quietest level the meter considers, so digital silence does not stretch the scale.
+const ABS_FLOOR_DB: f32 = -70.0;
+/// Input this close to the measured room noise reads as silence.
+const NOISE_MARGIN_DB: f32 = 6.0;
+/// How fast the room-noise estimate creeps up per bin (7.5 dB a second); it drops at once.
+const NOISE_RISE_DB: f32 = 0.15;
+/// The meter never spans less than this above the floor, so noise is not blown up to full height.
+const MIN_SPAN_DB: f32 = 18.0;
+/// Where the top of the scale starts, before any speech has been heard.
+const START_TOP_DB: f32 = -22.0;
+/// How fast the top sinks back after a loud moment, per bin (5 dB a second).
+const TOP_FALL_DB: f32 = 0.1;
+/// Per bin: how far bars move toward a louder level (most of the way within 60 ms).
+const ATTACK: f32 = 0.55;
+/// Per bin: bars fall back to a tenth in about 200 ms.
+const RELEASE: f32 = 0.8;
+
+/// Recent input loudness for the level meters (0..1), oldest first, about 50 per second while
+/// recording. The scale adapts to the microphone: room noise reads as silence and the top follows
+/// the loudest recent speech, so quiet and loud mics both move the bars.
 #[derive(Default)]
 pub struct Levels {
-    ring: Mutex<VecDeque<f32>>,
+    meter: Mutex<Meter>,
 }
 
 impl Levels {
     pub fn recent(&self, n: usize) -> Vec<f32> {
-        let r = self.ring.lock().unwrap_or_else(|e| e.into_inner());
-        let skip = r.len().saturating_sub(n);
-        r.iter().skip(skip).copied().collect()
+        let m = self.meter.lock().unwrap_or_else(|e| e.into_inner());
+        let skip = m.ring.len().saturating_sub(n);
+        m.ring.iter().skip(skip).copied().collect()
     }
 
-    fn push(&self, v: f32) {
-        let mut r = self.ring.lock().unwrap_or_else(|e| e.into_inner());
-        if r.len() >= LEVEL_BINS {
-            r.pop_front();
+    fn push(&self, peak: f32) {
+        let mut m = self.meter.lock().unwrap_or_else(|e| e.into_inner());
+        let v = m.level(peak);
+        if m.ring.len() >= LEVEL_BINS {
+            m.ring.pop_front();
         }
-        r.push_back(v);
+        m.ring.push_back(v);
     }
 
+    /// Start a new recording. The noise and loudness estimates carry over, so the next
+    /// recording's first syllable is already on the right scale.
     fn clear(&self) {
-        self.ring.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let mut m = self.meter.lock().unwrap_or_else(|e| e.into_inner());
+        m.ring.clear();
+        m.env = 0.0;
+    }
+}
+
+struct Meter {
+    ring: VecDeque<f32>,
+    /// Room noise in dB, tracked as the recent minimum. `None` until real input arrives.
+    noise_db: Option<f32>,
+    top_db: f32,
+    /// Last level shown, for the fall-off.
+    env: f32,
+}
+
+impl Default for Meter {
+    fn default() -> Self {
+        Self { ring: VecDeque::new(), noise_db: None, top_db: START_TOP_DB, env: 0.0 }
+    }
+}
+
+impl Meter {
+    /// Turn one bin's peak (0..1) into a bar height (0..1).
+    fn level(&mut self, peak: f32) -> f32 {
+        let db = 20.0 * peak.max(1e-7).log10();
+        // Exact zeros are a muted or starting stream, not the room: leave the noise estimate alone.
+        if peak > 1e-5 {
+            self.noise_db = Some(self.noise_db.map_or(db, |n| (n + NOISE_RISE_DB).min(db)));
+        }
+        let floor = self.noise_db.map_or(ABS_FLOOR_DB, |n| n + NOISE_MARGIN_DB).max(ABS_FLOOR_DB);
+        self.top_db = (self.top_db - TOP_FALL_DB).max(db).max(floor + MIN_SPAN_DB);
+        let v = ((db - floor) / (self.top_db - floor)).clamp(0.0, 1.0).powf(1.5);
+        self.env = if v > self.env { self.env + (v - self.env) * ATTACK } else { v.max(self.env * RELEASE) };
+        self.env
     }
 }
 
@@ -240,20 +296,18 @@ where
                 if !data_cap.recording.load(Ordering::Relaxed) {
                     return;
                 }
-                let mut peak = 0f32;
                 let mut out = data_cap.samples.lock().unwrap_or_else(|e| e.into_inner());
+                let mut bin = data_cap.bin.lock().unwrap_or_else(|e| e.into_inner());
                 for frame in data.chunks(channels) {
                     let v = frame.iter().map(|s| f32::from_sample(*s)).sum::<f32>() / frame.len() as f32;
-                    peak = peak.max(v.abs());
                     out.push(v);
-                }
-                drop(out);
-                let mut bin = data_cap.bin.lock().unwrap_or_else(|e| e.into_inner());
-                bin.0 = bin.0.max(peak);
-                bin.1 += data.len() / channels;
-                if bin.1 >= data_cap.bin_len {
-                    data_cap.levels.push(bin.0.min(1.0));
-                    *bin = (0.0, 0);
+                    // Close a level bin every 20 ms of audio, even inside one large buffer.
+                    bin.0 = bin.0.max(v.abs());
+                    bin.1 += 1;
+                    if bin.1 >= data_cap.bin_len {
+                        data_cap.levels.push(bin.0.min(1.0));
+                        *bin = (0.0, 0);
+                    }
                 }
             },
             move |e| {
@@ -324,6 +378,49 @@ mod tests {
         let up = resample(&vec![0.25; 8_000], 8_000, RATE);
         assert_eq!(up.len(), 16_000);
         assert!(up.iter().all(|v| (*v - 0.25).abs() < 1e-6), "upsampling keeps the signal");
+    }
+
+    /// Feed `bins` bins at a level in dB below full scale; return the last bar height.
+    fn feed(m: &mut Meter, db: f32, bins: usize) -> f32 {
+        (0..bins).map(|_| m.level(10f32.powf(db / 20.0))).last().unwrap_or(0.0)
+    }
+
+    #[test]
+    fn meter_shows_speech_not_room_noise() {
+        // A loud and a quiet microphone: the same voice, 20 dB apart.
+        for gain in [0.0, -20.0] {
+            let mut m = Meter::default();
+            let noise = feed(&mut m, -50.0 + gain, 50);
+            assert!(noise < 0.05, "room noise at {gain} dB gain shows as {noise}");
+            let speech = feed(&mut m, -18.0 + gain, 10);
+            assert!(speech > 0.5, "speech at {gain} dB gain shows as {speech}");
+            let softer = feed(&mut m, -28.0 + gain, 1);
+            assert!(softer < speech, "a softer syllable is lower");
+        }
+    }
+
+    #[test]
+    fn meter_rises_quickly_and_falls_smoothly() {
+        let mut m = Meter::default();
+        feed(&mut m, -50.0, 50);
+        let first = feed(&mut m, -15.0, 1);
+        assert!(first > 0.3 && first < 0.7, "the first loud bin eases in: {first}");
+        let up = feed(&mut m, -15.0, 2);
+        assert!(up > 0.85, "60 ms of speech shows almost fully: {up}");
+        let after = feed(&mut m, -50.0, 1);
+        assert!(after > 0.5 && after < up, "one bin later it is falling, not gone: {after}");
+        let gone = feed(&mut m, -50.0, 12);
+        assert!(gone < 0.1, "250 ms of quiet brings it down: {gone}");
+    }
+
+    #[test]
+    fn meter_ignores_digital_silence() {
+        let mut m = Meter::default();
+        for _ in 0..50 {
+            m.level(0.0);
+        }
+        let noise = feed(&mut m, -45.0, 20);
+        assert!(noise < 0.05, "room noise after a silent start shows as {noise}");
     }
 
     #[test]

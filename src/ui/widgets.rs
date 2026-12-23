@@ -168,6 +168,57 @@ pub fn theme_button(ui: &mut Ui, light: bool) -> Response {
     resp.on_hover_text(label).on_hover_cursor(CursorIcon::PointingHand)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Glyph {
+    Copy,
+    /// A check mark, shown for a moment after copying.
+    Copied,
+    Delete,
+}
+
+/// A borderless icon button for list rows. `label` is its tooltip and its name for screen readers.
+pub fn icon_button(ui: &mut Ui, glyph: Glyph, label: &str) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(32.0), Sense::click());
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
+    let p = ui.painter();
+    let hot = resp.hovered() || resp.has_focus();
+    if hot {
+        p.rect_filled(rect, 8, theme::hover());
+    }
+    if resp.has_focus() {
+        p.rect_stroke(rect, 8, Stroke::new(1.5, theme::ink()), StrokeKind::Inside);
+    }
+    let color = match glyph {
+        Glyph::Copied => theme::accent(),
+        Glyph::Delete if hot => theme::red(),
+        _ if hot => theme::ink(),
+        _ => theme::mute(),
+    };
+    let s = Stroke::new(1.5, color);
+    let c = rect.center();
+    let at = |x: f32, y: f32| c + vec2(x, y);
+    match glyph {
+        Glyph::Copy => {
+            // Two sheets: the back one shows only where the front one does not cover it.
+            p.add(Shape::line(vec![at(-2.0, 2.5), at(-6.0, 2.5), at(-6.0, -6.0), at(2.5, -6.0), at(2.5, -2.0)], s));
+            p.rect_stroke(Rect::from_min_max(at(-2.0, -2.0), at(6.0, 6.0)), 2.0, s, StrokeKind::Middle);
+        }
+        Glyph::Copied => {
+            p.add(Shape::line(vec![at(-5.5, 0.5), at(-1.5, 4.5), at(5.5, -4.0)], Stroke::new(2.0, color)));
+        }
+        Glyph::Delete => {
+            // A bin: lid with a handle, a slightly tapered body and two ribs.
+            p.line_segment([at(-6.5, -4.0), at(6.5, -4.0)], s);
+            p.add(Shape::line(vec![at(-2.0, -4.0), at(-2.0, -6.5), at(2.0, -6.5), at(2.0, -4.0)], s));
+            p.add(Shape::line(vec![at(-4.5, -4.0), at(-3.8, 6.5), at(3.8, 6.5), at(4.5, -4.0)], s));
+            p.line_segment([at(-1.3, -1.0), at(-1.3, 3.5)], s);
+            p.line_segment([at(1.3, -1.0), at(1.3, 3.5)], s);
+        }
+    }
+    resp.on_hover_text(label).on_hover_cursor(CursorIcon::PointingHand)
+}
+
 /// Dashed placeholder shown when a list has nothing in it.
 pub fn empty(ui: &mut Ui, msg: &str) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 84.0), Sense::hover());
@@ -315,19 +366,18 @@ pub fn waveform(ui: &mut Ui, phase: Phase, levels: &[f32]) {
         let v = match phase {
             Phase::Idle => 0.0,
             Phase::Busy => 0.08 + 0.1 * (t * 3.3 - i as f32 * 0.3).sin().abs(),
-            Phase::Rec => (levels.len() + i).checked_sub(n).map_or(0.0, |j| loudness(levels[j])),
+            Phase::Rec => (levels.len() + i).checked_sub(n).map_or(0.0, |j| levels[j]),
         };
         let h = (v * rect.height()).max(3.0);
-        capsule(ui.painter(), rect.left() + 2.0 + i as f32 * 7.0, rect.center().y, h / 2.0, 4.0, color);
+        capsule(ui.painter(), rect.left() + 2.0 + i as f32 * WAVE_STEP, rect.center().y, h / 2.0, 3.0, color);
     }
 }
 
-pub fn wave_bars(width: f32) -> usize {
-    ((width / 7.0) as usize).max(16)
-}
+/// Distance between the console's level bars.
+const WAVE_STEP: f32 = 6.0;
 
-pub fn loudness(peak: f32) -> f32 {
-    (peak.max(0.0).sqrt() * 1.5).min(1.0)
+pub fn wave_bars(width: f32) -> usize {
+    ((width / WAVE_STEP) as usize).max(16)
 }
 
 pub fn usage_row(ui: &mut Ui, label: &str, used: f64, limit: f64, note: &str) {

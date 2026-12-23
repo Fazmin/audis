@@ -315,7 +315,7 @@ impl AudisApp {
             ui.push_id(h.t, |ui| {
                 ui.add_space(6.0);
                 ui.horizontal_top(|ui| {
-                    let text_w = (ui.available_width() - 130.0).max(120.0);
+                    let text_w = (ui.available_width() - 80.0).max(120.0);
                     ui.vertical(|ui| {
                         ui.set_width(text_w);
                         ui.spacing_mut().item_spacing.y = 6.0;
@@ -324,12 +324,13 @@ impl AudisApp {
                         mute(ui, meta, 13.0);
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        if small_button(ui, "Delete").clicked() {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        if icon_button(ui, Glyph::Delete, "Delete").clicked() {
                             delete = Some(h.t);
                         }
                         let copied = self.copied.is_some_and(|(t, at)| t == h.t && at.elapsed() < Duration::from_millis(1400));
-                        if small_button(ui, if copied { "Copied" } else { "Copy" }).clicked() {
+                        let (glyph, label) = if copied { (Glyph::Copied, "Copied") } else { (Glyph::Copy, "Copy") };
+                        if icon_button(ui, glyph, label).clicked() {
                             ui.ctx().copy_text(h.out.clone());
                             self.copied = Some((h.t, Instant::now()));
                             ui.ctx().request_repaint_after(Duration::from_millis(1450));
